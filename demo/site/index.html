@@ -64,6 +64,12 @@ body.playing #player{display:block}
 .seek .fill{position:absolute;inset-block:9px;inset-inline-start:0;background:var(--hl);border-radius:3px;width:0}
 .seek .knob{position:absolute;top:4px;width:14px;height:14px;border-radius:50%;background:#fff;margin-left:-7px;left:0}
 .time{font-variant-numeric:tabular-nums;font-size:13px;color:#cfe0da;flex:none;min-width:86px;text-align:right}
+.row3{display:flex;align-items:center;gap:10px;margin-top:6px;direction:ltr;font-size:13px;color:#cfe0da}
+.row3 label{flex:none;direction:rtl}
+.row3 input{flex:1;max-width:260px;accent-color:var(--gold);height:22px;margin:0}
+.rate{flex:none;font-variant-numeric:tabular-nums;font-weight:700;color:#f4efe3;min-width:38px}
+.vnote{flex:none;direction:rtl;color:var(--hl);opacity:0;transition:opacity .2s}
+.vnote.show{opacity:1}
 
 .text{padding:26px 0 45vh}
 .text .meta{color:var(--muted);font-size:13px;margin-bottom:18px}
@@ -126,6 +132,12 @@ body.playing #player{display:block}
       <div class="seek" id="seek"><div class="track"></div><div class="fill" id="fill"></div><div class="knob" id="knob"></div></div>
       <div class="time" id="time">0:00 / 0:00</div>
     </div>
+    <div class="row3">
+      <label for="speed">السرعة</label>
+      <input type="range" id="speed" min="1" max="2" step="0.1" value="1" aria-label="سرعة التشغيل">
+      <span class="rate" id="rate">1×</span>
+      <span class="vnote" id="vnote">الآية بسرعتها العادية</span>
+    </div>
   </div></div>
   <main class="wrap"><div class="text" id="text"></div></main>
   <button class="follow" id="follow">↓ تابِع موضع القراءة</button>
@@ -145,6 +157,15 @@ const PAUSE = '<svg viewBox="0 0 24 24"><path d="M6 4h4.5v16H6zM13.5 4H18v16h-4.
 const $ = id => document.getElementById(id);
 const audio = $("audio");
 let INDEX = null, cur = null, segs = [], els = [], idx = -1, raf = 0, followUntil = 0;
+// speech speed (1x-2x); Quran recitations (verse segments) always play at 1x
+let SPEED = Math.min(2, Math.max(1, parseFloat(localStorage.getItem("khutbah-speed")) || 1)), verses = [];
+function inVerse(t){ return verses.some(v => t >= v[0] - 0.05 && t < v[1] + 0.05); }
+function applyRate(){
+  const v = inVerse(audio.currentTime), r = v ? 1 : SPEED;
+  if (Math.abs(audio.playbackRate - r) > 0.001) audio.playbackRate = r;
+  audio.defaultPlaybackRate = r;
+  $("vnote").classList.toggle("show", v && SPEED > 1);
+}
 
 function fmt(s){ s = Math.max(0, Math.floor(s||0)); return Math.floor(s/60) + ":" + String(s%60).padStart(2,"0"); }
 function esc(t){ return t.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
@@ -172,7 +193,7 @@ async function open(date, lang, autoplay){
   // start audio inside the tap itself, so phones allow it
   audio.src = info.audio; audio.currentTime = 0;
   if (autoplay) audio.play().catch(()=>{});
-  cur = {k, lang}; idx = -1; segs = []; els = [];
+  cur = {k, lang}; idx = -1; segs = []; els = []; verses = [];
   const L = LANGS.find(x => x.id === lang);
   document.body.className = "playing lang-" + lang;
   if (location.hash !== `#${date}/${lang}`) history.replaceState(null, "", `#${date}/${lang}`);
@@ -201,6 +222,8 @@ async function open(date, lang, autoplay){
   if (open_p) html += "</p>";
   box.innerHTML = html;
   els = [...box.querySelectorAll(".s")];
+  verses = segs.filter(s => s.kind === "verse").map(s => [s.t0, s.t1]);
+  applyRate();
   els.forEach(e => e.onclick = () => { const s = segs[+e.dataset.i]; audio.currentTime = s.t0 + 0.01; audio.play(); followUntil = 0; tick(true); });
   tick(true);
 }
@@ -212,6 +235,7 @@ function find(t){
 }
 
 function tick(force){
+  applyRate();
   const t = audio.currentTime, D = audio.duration || (cur && cur.k.langs[cur.lang].duration) || 0;
   $("time").textContent = fmt(t) + " / " + fmt(D);
   const f = D ? Math.min(1, t / D) : 0;
@@ -236,6 +260,11 @@ function scrollToCur(){
 function loop(){ tick(false); raf = audio.paused ? 0 : requestAnimationFrame(loop); }
 audio.addEventListener("play", () => { if (!raf) raf = requestAnimationFrame(loop); });
 ["pause","seeked","loadedmetadata","ended"].forEach(ev => audio.addEventListener(ev, () => tick(false)));
+audio.addEventListener("timeupdate", applyRate);
+const speed = $("speed");
+function showRate(){ $("rate").textContent = SPEED.toFixed(1).replace(/\.0$/, "") + "×"; }
+speed.value = SPEED; showRate();
+speed.addEventListener("input", () => { SPEED = parseFloat(speed.value); localStorage.setItem("khutbah-speed", SPEED); showRate(); applyRate(); });
 
 // pause auto-follow for a few seconds when the reader scrolls by hand
 ["wheel","touchmove"].forEach(ev => window.addEventListener(ev, () => { if (document.body.classList.contains("playing")) followUntil = Date.now() + 6000; }, {passive:true}));

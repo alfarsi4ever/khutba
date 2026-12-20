@@ -261,6 +261,22 @@ def parse(txt, cites, stop_after=None, with_title=False):
     return title, merged
 
 
+def apply_verse_map(blocks, spec):
+    """--verse-map '2:48,17:36,-,33:56,16:90': one entry per verse run in order ('-' = leave out, 'S:A-B' = range)."""
+    items = [x.strip() for x in spec.split(",")]
+    vs = [i for i, b in enumerate(blocks) if b[0] == "verse"]
+    if len(items) != len(vs):
+        sys.exit("--verse-map has %d entries but the khutbah has %d verses" % (len(items), len(vs)))
+    out = list(blocks)
+    for i, it in zip(vs, items):
+        if it == "-":
+            out[i] = ("verse", None, None, None, blocks[i][4])
+        else:
+            s, r = it.split(":"); a1, _, a2 = r.partition("-")
+            out[i] = ("verse", int(s), int(a1), int(a2 or a1), blocks[i][4])
+    return out
+
+
 # ---------------------------------------------------------------- translation / verses
 def translate(text, lang):
     name = LANGS[lang][0]
@@ -534,6 +550,7 @@ def main():
     ap.add_argument("--date", help="khutbah file name like 08-07-1448 (default: latest)")
     ap.add_argument("--with-title", action="store_true", help="also translate and speak the title")
     ap.add_argument("--uncited-verse", metavar="S:A", help="use this verse (e.g. 16:90) for a quoted verse that has no footnote")
+    ap.add_argument("--verse-map", help="explicit verse per glyph run, e.g. 2:48,17:36,-,16:90 ('-' = leave out); overrides footnote order")
     ap.add_argument("--dry-run", action="store_true", help="only fetch/parse and print the plan")
     ap.add_argument("--model", choices=["flash", "pro"], default="flash", help="TTS model (default flash; pro = higher quality, ~2x cost)")
     ap.add_argument("--voice", action="store_true", help="with --send: send as a WhatsApp voice note instead of an mp3 file")
@@ -576,6 +593,9 @@ def main():
         us, ua = map(int, a.uncited_verse.split(":"))
         blocks = [(("verse", us, ua, ua, b[4]) if b[0] == "verse" and not b[1] else b) for b in blocks]
         log("  uncited verse(s) set by hand to %d:%d" % (us, ua))
+    if a.verse_map:
+        blocks = apply_verse_map(blocks, a.verse_map)
+        log("  verse map set: %s" % a.verse_map)
     log("Title:", strip_diac(title))
     log("Citations found in footnotes:", cites)
     for b in blocks:

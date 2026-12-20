@@ -80,7 +80,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--date", required=True); ap.add_argument("--lang", required=True)
     ap.add_argument("--voice", default=kt.VOICE); ap.add_argument("--model", default="flash")
-    ap.add_argument("--speed", type=float); ap.add_argument("--uncited-verse")
+    ap.add_argument("--speed", type=float); ap.add_argument("--uncited-verse"); ap.add_argument("--verse-map")
     ap.add_argument("--stop-after"); ap.add_argument("--mp3")
     ap.add_argument("--excerpt", action="store_true", help="mark as a partial recording")
     a = ap.parse_args()
@@ -95,6 +95,8 @@ def main():
     if a.uncited_verse:
         us, ua = map(int, a.uncited_verse.split(":"))
         blocks = [(("verse", us, ua, ua, b[4]) if b[0] == "verse" and not b[1] else b) for b in blocks]
+    if a.verse_map:
+        blocks = kt.apply_verse_map(blocks, a.verse_map)
 
     t = 0.0; segs = []; para = 0; first = [True]
 

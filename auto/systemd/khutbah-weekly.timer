@@ -1,0 +1,11 @@
+[Unit]
+Description=Check the Awqaf site for a new Friday khutbah every 20 min, and right after the Gemini quota reset
+
+[Timer]
+OnCalendar=*:00/20
+OnCalendar=*-*-* 12:02:00 Asia/Muscat
+Persistent=true
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target

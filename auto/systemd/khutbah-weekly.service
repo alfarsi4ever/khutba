@@ -1,0 +1,14 @@
+# Example unit: repo cloned to /opt/khutba. Keys in a root-only env file (chmod 600), never in the repo:
+#   GEMINI_API_KEY=...   (optional: WAHA_API_KEY, WA_CHAT_ID, CF_ACCOUNT_ID, CF_ZONE_ID, CF_API_TOKEN, KHUTBAH_SITE_URL)
+[Unit]
+Description=Weekly khutbah: ministry site -> ar/en/bn/ur audio -> web page (see docs/SYSTEM.md)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/khutba/auto
+EnvironmentFile=/etc/khutba.env
+ExecStart=/usr/bin/python3 -I /opt/khutba/auto/weekly.py
+TimeoutStartSec=6h
+Nice=5

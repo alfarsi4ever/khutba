@@ -5,3 +5,8 @@ out/
 *.mp3
 *.ogg
 __pycache__/
+auto/state.json
+auto/state.json.tmp
+auto/weekly.log
+auto/logs/
+auto/.lock

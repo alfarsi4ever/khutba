@@ -3,7 +3,8 @@
 Takes the latest Friday khutbah published by the Omani Ministry of Awqaf (mara.gov.om/jumaa) and turns it into spoken audio in other languages:
 Arabic (as written), English, Bengali, Urdu and more. Every Quran verse is recited by Alafasy, followed by its meaning in the listener's language.
 
-Live demo (Arabic and Urdu now, English and Bengali coming): https://alfarsi4ever.com/khutbah/
+Live: https://alfarsi4ever.com/khutbah/ (Arabic, English, Bengali, Urdu; new khutbahs are added automatically every week).
+Full technical reference: [docs/SYSTEM.md](docs/SYSTEM.md).
 
 Built for the AI Builders meetup, Innovation Park Muscat, 21 Dec 2026.
 
@@ -21,7 +22,7 @@ Also needed on the machine: `python3`, `ffmpeg`, `pdftotext` (poppler-utils) and
     ./khutbah-translate --dry-run                       # show how the khutbah is parsed, no API calls
     ./khutbah-translate --langs en,bn,ur                # full khutbah, one mp3 per language in out/
     ./khutbah-translate --langs ar --uncited-verse 16:90 --tts-voice Algieba --echo
-Languages: ar ur bn ml en hi ta fr id tr tl fa ps. Options: `--date`, `--model flash|pro`, `--speed`, `--echo`, `--voice`, `--stop-after`.
+Languages: ar ur bn ml en hi ta fr id tr tl fa ps. `--verse-map 2:48,17:36,-,16:90` sets the ayah for each Quran passage in order (`-` = leave out). Options: `--date`, `--model flash|pro`, `--speed`, `--echo`, `--voice`, `--stop-after`.
 `--send` (optional) posts the result to WhatsApp through a WAHA server: set `WAHA_API_KEY` and `WA_CHAT_ID`.
 
 ## How it works
@@ -34,6 +35,22 @@ Languages: ar ur bn ml en hi ta fr id tr tl fa ps. Options: `--date`, `--model f
 ## The web page (`demo/`)
 Static page with the khutbah list, language buttons, audio that highlights the text sentence by sentence, and a QR code.
 `make_timings.py` computes the sentence timings from the tool's cache (no API calls), `build_site.py` rebuilds the page, `publish.py` uploads it to a Cloudflare Worker (set `CF_ACCOUNT_ID`, `CF_ZONE_ID`, `CF_API_TOKEN`). Audio files are not in the repo; generate them with the tool.
+
+## Verse matching
+Verses in the khutbah file are in a Quran glyph font, so only their length (in words) is known; the ayah comes from the footnotes.
+Footnotes are sometimes missing (the closing «إن الله يأمر بالعدل…» never has one) and quotes are often partial, so pairing them in order
+can recite the wrong ayah. `auto/verse_align.py` aligns footnotes to passages by length (a quote may be shorter than its ayah, never longer),
+adds 16:90 for the closing verse, and when the pairing is ambiguous it leaves that verse out rather than risk a wrong one.
+
+## Weekly automation (`auto/`)
+`auto/weekly.py` (run by `auto/systemd/khutbah-weekly.timer`: every 20 min and at 12:02 Muscat) checks the ministry site; for a new khutbah it
+makes ar, en, bn, ur one by one, publishes each as soon as it is ready, and when the Gemini daily TTS quota runs out (HTTP 429) it waits for the
+reset (12:00 Muscat) and continues from the cache. Optional WhatsApp notice when the khutbah is fully live or if it fails 3 times.
+`python3 -I auto/weekly.py --check` shows what it would do without changing anything. Stop: `systemctl disable --now khutbah-weekly.timer`.
+
+## Page features
+Sentence-by-sentence highlighting, tap a sentence to jump, and a speed slider (1x-2x) that speeds up the speech only:
+Quran recitations always play at 1x, then the chosen speed resumes. Tests: `demo/test_page.js`, `demo/test_speed.js` (Playwright).
 
 ## Notes
 - Machine translation and AI voices can make mistakes: this is a listening aid, not a religious ruling.

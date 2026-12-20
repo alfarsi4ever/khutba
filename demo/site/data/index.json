@@ -11,6 +11,18 @@
      "duration": 731.4,
      "excerpt": false
     },
+    "bn": {
+     "data": "data/08-07-1448-bn.json",
+     "audio": "audio/08-07-1448-bn.mp3",
+     "duration": 1253.2,
+     "excerpt": false
+    },
+    "en": {
+     "data": "data/08-07-1448-en.json",
+     "audio": "audio/08-07-1448-en.mp3",
+     "duration": 1170.1,
+     "excerpt": false
+    },
     "ur": {
      "data": "data/08-07-1448-ur.json",
      "audio": "audio/08-07-1448-ur.mp3",
