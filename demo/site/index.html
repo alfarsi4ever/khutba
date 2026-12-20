@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>خطبة الجمعة بلغتك</title>
+<meta name="theme-color" content="#123c36">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Ccircle cx=%2212%22 cy=%2212%22 r=%2212%22 fill=%22%23123c36%22/%3E%3Cpath d=%22M9 6.5v11l9-5.5z%22 fill=%22%23f4efe3%22/%3E%3C/svg%3E">
+<style>
+@font-face{font-family:Amiri;src:url(fonts/Amiri-Regular.ttf) format("truetype");font-weight:400;font-display:swap}
+@font-face{font-family:Amiri;src:url(fonts/Amiri-Bold.ttf) format("truetype");font-weight:700;font-display:swap}
+@font-face{font-family:"Amiri Quran";src:url(fonts/AmiriQuran.ttf) format("truetype");font-display:swap}
+:root{
+  --paper:#f6f2e9; --card:#fffdf8; --ink:#1d2b28; --muted:#6b7570; --line:#e3dccd;
+  --green:#123c36; --green2:#1f5a50; --gold:#b8892f; --hl:#fbe7b3; --hl-edge:#e2b54d;
+  --ui:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Noto Sans Bengali",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--ui);-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer}
+.wrap{max-width:880px;margin:0 auto;padding:0 18px}
+
+/* ---------- home ---------- */
+header.top{background:var(--green);color:#f4efe3;padding:28px 0 26px}
+header.top .wrap{display:flex;gap:24px;align-items:center;justify-content:space-between}
+.brand h1{font-family:Amiri,serif;font-weight:700;font-size:clamp(30px,5vw,44px);margin:0;line-height:1.2}
+.brand p{margin:6px 0 0;color:#cfe0da;font-size:15px}
+.brand .en{direction:ltr;unicode-bidi:isolate;opacity:.8;text-align:right}
+.qr{background:#fff;border-radius:14px;padding:10px;text-align:center;flex:none;color:var(--green)}
+.qr img{display:block;width:132px;height:132px}
+.qr span{display:block;font-size:12px;margin-top:4px}
+.list{padding:22px 0 40px;display:grid;gap:14px}
+.k{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px}
+.k .date{color:var(--gold);font-size:14px;font-weight:600}
+.k h2{font-family:Amiri,serif;font-size:26px;margin:10px 0 14px;line-height:1.6;font-weight:700}
+.langs{display:flex;flex-wrap:wrap;gap:10px}
+.lang{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:9px 16px 9px 18px;border:1.5px solid var(--green2);
+  background:var(--green2);color:#fff;font-size:17px;min-height:44px;transition:transform .1s}
+.lang:active{transform:scale(.97)}
+.lang .tri{width:14px;height:14px;fill:currentColor;flex:none}
+.lang small{font-size:12px;opacity:.75}
+.lang[disabled]{background:transparent;color:var(--muted);border-style:dashed;border-color:#c9c1b0;cursor:default}
+.lang[disabled] .tri{display:none}
+.foot{color:var(--muted);font-size:13px;line-height:1.7;padding:0 0 36px}
+
+/* ---------- player ---------- */
+#player{display:none}
+body.playing #home{display:none}
+body.playing #player{display:block}
+.bar{position:sticky;top:0;z-index:5;background:var(--green);color:#f4efe3;box-shadow:0 2px 10px rgba(0,0,0,.15)}
+.bar .wrap{padding-top:10px;padding-bottom:12px}
+.row1{display:flex;align-items:center;gap:10px}
+.back{background:none;border:0;color:#cfe0da;font-size:15px;padding:6px 4px}
+.ptitle{flex:1;min-width:0;font-family:Amiri,serif;font-size:20px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chips{display:flex;gap:6px;flex:none}
+.chip{border:1px solid #4d7d73;background:transparent;color:#e7efe9;border-radius:999px;padding:4px 11px;font-size:14px}
+.chip.on{background:#f4efe3;color:var(--green);border-color:#f4efe3;font-weight:700}
+.chip[disabled]{opacity:.35;cursor:default}
+.row2{display:flex;align-items:center;gap:12px;margin-top:10px;direction:ltr}
+.pp{width:46px;height:46px;border-radius:50%;border:0;background:var(--gold);color:#fff;flex:none;display:grid;place-items:center}
+.pp svg{width:20px;height:20px;fill:#fff}
+.seek{flex:1;height:22px;position:relative;cursor:pointer;touch-action:none}
+.seek .track{position:absolute;inset:9px 0;background:#2f6157;border-radius:3px}
+.seek .fill{position:absolute;inset-block:9px;inset-inline-start:0;background:var(--hl);border-radius:3px;width:0}
+.seek .knob{position:absolute;top:4px;width:14px;height:14px;border-radius:50%;background:#fff;margin-left:-7px;left:0}
+.time{font-variant-numeric:tabular-nums;font-size:13px;color:#cfe0da;flex:none;min-width:86px;text-align:right}
+
+.text{padding:26px 0 45vh}
+.text .meta{color:var(--muted);font-size:13px;margin-bottom:18px}
+.para{margin:0 0 1.1em}
+.s{border-radius:7px;padding:2px 3px;transition:background-color .35s,color .35s,box-shadow .35s;cursor:pointer;
+  -webkit-box-decoration-break:clone;box-decoration-break:clone}
+.s.past{color:#8a918c}
+.s.now{background:var(--hl);box-shadow:0 0 0 2px var(--hl);color:#111}
+.lang-ar .text,.lang-ur .text{font-family:Amiri,serif;font-size:clamp(22px,3.2vw,27px);line-height:2.05}
+.lang-ur .text{line-height:2.3}
+.lang-en .text,.lang-bn .text{font-size:clamp(19px,2.6vw,22px);line-height:1.85}
+.verse{display:block;text-align:center;font-family:"Amiri Quran",Amiri,serif;font-size:clamp(24px,3.6vw,30px);line-height:2.2;
+  background:#efe8d6;border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin:4px 0 1.1em;direction:rtl;color:var(--green)}
+.verse.now{background:var(--hl);box-shadow:inset 0 0 0 2px var(--hl-edge)}
+.verse.past{color:#6f8a83}
+.verse .ref{display:block;font-family:var(--ui);font-size:13px;color:var(--gold);line-height:1.4;margin-top:2px}
+.meaning{font-style:normal;color:var(--green2)}
+.sep{text-align:center;color:var(--gold);letter-spacing:.6em;margin:1.2em 0}
+.follow{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:6;display:none;border:0;border-radius:999px;
+  background:var(--green);color:#fff;padding:11px 20px;font-size:15px;box-shadow:0 4px 16px rgba(0,0,0,.25)}
+.follow.show{display:block}
+.err{background:#fde8e4;color:#8a2a1a;border-radius:10px;padding:10px 14px;margin:14px 0}
+
+@media (max-width:640px){
+  header.top .wrap{flex-direction:column;align-items:flex-start}
+  .qr{display:none}
+  .row1{flex-wrap:wrap}
+  .ptitle{font-size:18px;flex-basis:calc(100% - 90px)}
+  .chips{flex-basis:100%;margin-top:6px}
+  .chips .chip{padding:4px 10px}
+}
+</style>
+</head>
+<body>
+
+<section id="home">
+  <header class="top"><div class="wrap">
+    <div class="brand">
+      <h1>خطبة الجمعة بلغتك</h1>
+      <p>اختر الخطبة واللغة، فيبدأ الصوت ويتحرك النص معه</p>
+      <p class="en">Friday khutbah in your language: tap a language to listen and follow along</p>
+    </div>
+    <div class="qr"><img src="qr.svg" alt="QR"><span>افتحها على هاتفك</span></div>
+  </div></header>
+  <main class="wrap">
+    <div class="list" id="list"></div>
+    <p class="foot">النص الأصلي: خطبة الجمعة الموحدة من وزارة الأوقاف والشؤون الدينية. الترجمة آلية، والصوت مولَّد بالذكاء الاصطناعي، وتلاوة الآيات بصوت الشيخ مشاري العفاسي. معاني الآيات من موسوعة القرآن الكريم (QuranEnc).</p>
+  </main>
+</section>
+
+<section id="player">
+  <div class="bar"><div class="wrap">
+    <div class="row1">
+      <button class="back" id="back" aria-label="رجوع">→ الخطب</button>
+      <div class="ptitle" id="ptitle"></div>
+      <div class="chips" id="chips"></div>
+    </div>
+    <div class="row2">
+      <button class="pp" id="pp" aria-label="تشغيل/إيقاف"></button>
+      <div class="seek" id="seek"><div class="track"></div><div class="fill" id="fill"></div><div class="knob" id="knob"></div></div>
+      <div class="time" id="time">0:00 / 0:00</div>
+    </div>
+  </div></div>
+  <main class="wrap"><div class="text" id="text"></div></main>
+  <button class="follow" id="follow">↓ تابِع موضع القراءة</button>
+</section>
+
+<audio id="audio" preload="auto"></audio>
+
+<script>
+const LANGS = [
+  {id:"ar", name:"العربية", dir:"rtl"},
+  {id:"en", name:"English", dir:"ltr"},
+  {id:"bn", name:"বাংলা",   dir:"ltr"},
+  {id:"ur", name:"اردو",    dir:"rtl"},
+];
+const PLAY = '<svg viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg>';
+const PAUSE = '<svg viewBox="0 0 24 24"><path d="M6 4h4.5v16H6zM13.5 4H18v16h-4.5z"/></svg>';
+const $ = id => document.getElementById(id);
+const audio = $("audio");
+let INDEX = null, cur = null, segs = [], els = [], idx = -1, raf = 0, followUntil = 0;
+
+function fmt(s){ s = Math.max(0, Math.floor(s||0)); return Math.floor(s/60) + ":" + String(s%60).padStart(2,"0"); }
+function esc(t){ return t.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+
+async function load(){
+  try{
+    INDEX = await (await fetch("data/index.json", {cache:"no-cache"})).json();
+  }catch(e){ $("list").innerHTML = '<div class="err">تعذّر تحميل قائمة الخطب.</div>'; return; }
+  $("list").innerHTML = INDEX.khutbahs.map(k => `
+    <article class="k">
+      <div class="date">${esc(k.hijri)}</div>
+      <h2>${esc(k.title)}</h2>
+      <div class="langs">${LANGS.map(L => k.langs[L.id]
+        ? `<button class="lang" data-k="${k.date}" data-l="${L.id}"><svg class="tri" viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg>${L.name}${k.langs[L.id].excerpt?' <small>(مقتطف)</small>':''}</button>`
+        : `<button class="lang" disabled>${L.name} <small>قريبًا</small></button>`).join("")}</div>
+    </article>`).join("") || '<div class="err">لا توجد خطب بعد.</div>';
+  document.querySelectorAll(".lang[data-k]").forEach(b => b.onclick = () => open(b.dataset.k, b.dataset.l, true));
+  const m = location.hash.match(/^#(\d\d-\d\d-\d{4})\/(\w+)$/);
+  if (m) open(m[1], m[2], false);
+}
+
+async function open(date, lang, autoplay){
+  const k = INDEX.khutbahs.find(x => x.date === date), info = k && k.langs[lang];
+  if (!info) return;
+  // start audio inside the tap itself, so phones allow it
+  audio.src = info.audio; audio.currentTime = 0;
+  if (autoplay) audio.play().catch(()=>{});
+  cur = {k, lang}; idx = -1; segs = []; els = [];
+  const L = LANGS.find(x => x.id === lang);
+  document.body.className = "playing lang-" + lang;
+  if (location.hash !== `#${date}/${lang}`) history.replaceState(null, "", `#${date}/${lang}`);
+  $("ptitle").textContent = k.title;
+  $("chips").innerHTML = LANGS.map(x => `<button class="chip${x.id===lang?' on':''}" ${k.langs[x.id]?'':'disabled'} data-l="${x.id}">${x.name}</button>`).join("");
+  $("chips").querySelectorAll(".chip:not([disabled])").forEach(c => c.onclick = () => { if (c.dataset.l !== lang) open(date, c.dataset.l, true); });
+  const box = $("text"); box.dir = L.dir; box.innerHTML = "";
+  window.scrollTo(0, 0);
+  let d;
+  try{ d = await (await fetch(info.data, {cache:"no-cache"})).json(); }
+  catch(e){ box.innerHTML = '<div class="err">تعذّر تحميل النص.</div>'; return; }
+  if (cur.k !== k || cur.lang !== lang) return;
+  const note = lang === "ar" ? "النص الأصلي للخطبة" : "ترجمة آلية للخطبة";
+  let html = `<div class="meta">${esc(k.hijri)} · ${note}${info.excerpt ? " · مقتطف" : ""}</div>`, p = null, open_p = false;
+  d.segments.forEach(s => {
+    if (s.kind === "break"){ if (open_p) html += "</p>"; open_p = false; html += '<div class="sep">✦ ✦ ✦</div>'; return; }
+    const i = segs.length; segs.push(s);
+    if (s.kind === "verse"){
+      if (open_p) html += "</p>"; open_p = false;
+      html += `<span class="s verse" data-i="${i}">﴿${esc(s.text)}﴾<span class="ref">${esc(s.ref)}</span></span>`;
+      p = null; return;
+    }
+    if (s.p !== p || !open_p){ if (open_p) html += "</p>"; html += '<p class="para">'; open_p = true; p = s.p; }
+    html += `<span class="s${s.kind==='meaning'?' meaning':''}" data-i="${i}">${esc(s.text)}</span> `;
+  });
+  if (open_p) html += "</p>";
+  box.innerHTML = html;
+  els = [...box.querySelectorAll(".s")];
+  els.forEach(e => e.onclick = () => { const s = segs[+e.dataset.i]; audio.currentTime = s.t0 + 0.01; audio.play(); followUntil = 0; tick(true); });
+  tick(true);
+}
+
+function find(t){
+  let lo = 0, hi = segs.length - 1, r = -1;
+  while (lo <= hi){ const m = (lo + hi) >> 1; if (segs[m].t0 <= t){ r = m; lo = m + 1; } else hi = m - 1; }
+  return r;
+}
+
+function tick(force){
+  const t = audio.currentTime, D = audio.duration || (cur && cur.k.langs[cur.lang].duration) || 0;
+  $("time").textContent = fmt(t) + " / " + fmt(D);
+  const f = D ? Math.min(1, t / D) : 0;
+  $("fill").style.width = (f*100) + "%"; $("knob").style.left = (f*100) + "%";
+  $("pp").innerHTML = audio.paused ? PLAY : PAUSE;
+  let i = find(t);
+  if (i !== idx || force){
+    els.forEach((e, j) => { e.classList.toggle("now", j === i); e.classList.toggle("past", j < i); });
+    idx = i;
+    if (i >= 0 && Date.now() > followUntil) scrollToCur();
+  }
+  $("follow").classList.toggle("show", Date.now() <= followUntil && !audio.paused && idx >= 0);
+}
+
+function scrollToCur(){
+  const e = els[idx]; if (!e) return;
+  const r = e.getBoundingClientRect(), bar = document.querySelector(".bar").offsetHeight;
+  const target = window.scrollY + r.top - bar - (window.innerHeight - bar) * 0.3;
+  window.scrollTo({top: Math.max(0, target), behavior: "smooth"});
+}
+
+function loop(){ tick(false); raf = audio.paused ? 0 : requestAnimationFrame(loop); }
+audio.addEventListener("play", () => { if (!raf) raf = requestAnimationFrame(loop); });
+["pause","seeked","loadedmetadata","ended"].forEach(ev => audio.addEventListener(ev, () => tick(false)));
+
+// pause auto-follow for a few seconds when the reader scrolls by hand
+["wheel","touchmove"].forEach(ev => window.addEventListener(ev, () => { if (document.body.classList.contains("playing")) followUntil = Date.now() + 6000; }, {passive:true}));
+$("follow").onclick = () => { followUntil = 0; scrollToCur(); tick(true); };
+
+$("pp").onclick = () => audio.paused ? audio.play() : audio.pause();
+$("back").onclick = () => { audio.pause(); document.body.className = ""; history.replaceState(null, "", location.pathname); cur = null; };
+const seek = $("seek");
+function seekAt(x){ const r = seek.getBoundingClientRect(), D = audio.duration || 0; if (!D) return;
+  audio.currentTime = Math.min(D, Math.max(0, (x - r.left) / r.width)) * D; followUntil = 0; }
+seek.addEventListener("pointerdown", e => { seek.setPointerCapture(e.pointerId); seekAt(e.clientX);
+  const mv = ev => seekAt(ev.clientX), up = () => { seek.removeEventListener("pointermove", mv); seek.removeEventListener("pointerup", up); };
+  seek.addEventListener("pointermove", mv); seek.addEventListener("pointerup", up); });
+document.addEventListener("keydown", e => { if (e.code === "Space" && document.body.classList.contains("playing")){ e.preventDefault(); $("pp").click(); } });
+load();
+</script>
+</body>
+</html>

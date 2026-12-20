@@ -1,0 +1,7 @@
+keys.env
+.env
+cache/
+out/
+*.mp3
+*.ogg
+__pycache__/

@@ -1,0 +1,24 @@
+{
+ "url": "https://alfarsi4ever.com/khutbah/",
+ "khutbahs": [
+  {
+   "date": "08-07-1448",
+   "title": "ضَرُورَةُ الْوَعْيِ فِي الْفَضَاءِ الرَّقْمِيِّ",
+   "langs": {
+    "ar": {
+     "data": "data/08-07-1448-ar.json",
+     "audio": "audio/08-07-1448-ar.mp3",
+     "duration": 731.4,
+     "excerpt": false
+    },
+    "ur": {
+     "data": "data/08-07-1448-ur.json",
+     "audio": "audio/08-07-1448-ur.mp3",
+     "duration": 1176.6,
+     "excerpt": false
+    }
+   },
+   "hijri": "8 رجب 1448هـ"
+  }
+ ]
+}

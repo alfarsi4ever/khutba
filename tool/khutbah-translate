@@ -1,0 +1,614 @@
+#!/usr/bin/python3 -I
+# -*- coding: utf-8 -*-
+"""khutbah-translate: latest Oman Awqaf Friday khutbah -> spoken audio in other languages.
+
+See README.md. Stdlib only. Needs: soffice, pdftotext, ffmpeg.
+The Gemini API key is read inside this process and never printed:
+  env GEMINI_API_KEY, or GEMINI_API_KEY=... in ./keys.env   (Gemini text + TTS)
+  WhatsApp sending (--send) is optional: env WAHA_API_KEY / WA_CHAT_ID (a WAHA server)
+"""
+import argparse, base64, hashlib, json, os, re, shutil, subprocess, sys, time, unicodedata
+import urllib.request, urllib.error
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+CACHE = os.path.join(HERE, "cache")
+OUT = os.path.join(HERE, "out")
+BASE = "https://www.mara.gov.om/jumaa/"
+UA = {"User-Agent": "Mozilla/5.0 (khutbah-translate)"}
+WA_CHAT = os.environ.get("WA_CHAT_ID", "")   # e.g. 9689xxxxxxx@c.us, only for --send
+TEXT_MODEL = os.environ.get("KHUTBAH_TEXT_MODEL", "gemini-3.5-flash")
+TTS_MODELS = {"pro": "gemini-2.5-pro-preview-tts", "flash": "gemini-2.5-flash-preview-tts"}
+TTS_MODEL = TTS_MODELS["flash"]
+VOICE = "Algieba"  # chosen by Ahmed 2026-12-18 (2nd choice Charon)
+# estimated USD per 1M tokens (unverified list prices)
+PRICE = {"tts_in": 0.5, "tts_out": 10.0, "txt_in": 0.30, "txt_out": 2.50}
+
+# lang -> (name, QuranEnc key, translation title, "meaning of the verse" label)
+LANGS = {
+    "ur": ("Urdu", "urdu_junagarhi", "Muhammad Junagarhi (King Fahd Complex / QuranEnc)", "ترجمہ:"),
+    "bn": ("Bengali", "bengali_rwwad", "Rowwad Translation Center (QuranEnc)", "অর্থ:"),
+    "ml": ("Malayalam", "malayalam_kunhi", "Abdul Hamid Haidar & Kunhi Muhammad (King Fahd Complex / QuranEnc)", "അർത്ഥം:"),
+    "en": ("English", "english_saheeh", "Saheeh International via Noor International Center (QuranEnc)", "Meaning:"),
+    "hi": ("Hindi", "hindi_omari", "Azizul Haq Al-Omari (QuranEnc)", "अर्थ:"),
+    "ta": ("Tamil", "tamil_baqavi", "Abdulhamid Baqawi (QuranEnc)", "பொருள்:"),
+    "fr": ("French", "french_montada", "Noor International Center (QuranEnc)", "Sens :"),
+    "id": ("Indonesian", "indonesian_complex", "The Complex (QuranEnc)", "Artinya:"),
+    "tr": ("Turkish", "turkish_shaban", "Shaaban British (QuranEnc)", "Anlamı:"),
+    "tl": ("Tagalog", "tagalog_rwwad", "Rowwad Translation Center (QuranEnc)", "Kahulugan:"),
+    "fa": ("Persian", "persian_ih", "Rowwad Translation Center (QuranEnc)", "معنی:"),
+    "ar": ("Arabic", None, "original Arabic text (no translation)", None),
+    "ps": ("Pashto", "pashto_rwwad", "Rowwad Translation Center (QuranEnc)", "مفهوم:"),
+}
+
+SURAHS = """الفاتحة البقرة آل عمران النساء المائدة الأنعام الأعراف الأنفال التوبة يونس هود يوسف الرعد إبراهيم الحجر النحل الإسراء الكهف مريم طه الأنبياء الحج المؤمنون النور الفرقان الشعراء النمل القصص العنكبوت الروم لقمان السجدة الأحزاب سبأ فاطر يس الصافات ص الزمر غافر فصلت الشورى الزخرف الدخان الجاثية الأحقاف محمد الفتح الحجرات ق الذاريات الطور النجم القمر الرحمن الواقعة الحديد المجادلة الحشر الممتحنة الصف الجمعة المنافقون التغابن الطلاق التحريم الملك القلم الحاقة المعارج نوح الجن المزمل المدثر القيامة الإنسان المرسلات النبأ النازعات عبس التكوير الانفطار المطففين الانشقاق البروج الطارق الأعلى الغاشية الفجر البلد الشمس الليل الضحى الشرح التين العلق القدر البينة الزلزلة العاديات القارعة التكاثر العصر الهمزة الفيل قريش الماعون الكوثر الكافرون النصر المسد الإخلاص الفلق الناس""".split()
+# multi-word names were split above; rebuild
+SURAHS = [s for s in SURAHS]
+_fix = {"آل": "آل عمران"}
+_names = []
+_i = 0
+while _i < len(SURAHS):
+    if SURAHS[_i] == "آل":
+        _names.append("آل عمران"); _i += 2
+    else:
+        _names.append(SURAHS[_i]); _i += 1
+SURAHS = _names
+assert len(SURAHS) == 114, len(SURAHS)
+
+KEYS = {}
+
+
+def log(*a):
+    print(*a, file=sys.stderr, flush=True)
+
+
+def load_env(path):
+    d = {}
+    try:
+        for ln in open(path, encoding="utf-8"):
+            ln = ln.strip()
+            if "=" in ln and not ln.startswith("#"):
+                k, v = ln.split("=", 1)
+                d[k.strip()] = v.strip().strip('"').strip("'")
+    except OSError:
+        pass
+    return d
+
+
+def gkey():
+    if "g" not in KEYS:
+        KEYS["g"] = os.environ.get("GEMINI_API_KEY") or load_env(os.path.join(HERE, "keys.env")).get("GEMINI_API_KEY", "")
+        if not KEYS["g"]:
+            sys.exit("GEMINI_API_KEY missing: set the env var or put it in keys.env (see README)")
+    return KEYS["g"]
+
+
+def http(url, data=None, headers=None, timeout=120, retries=3):
+    h = dict(UA)
+    h.update(headers or {})
+    last = None
+    for i in range(retries):
+        try:
+            req = urllib.request.Request(url, data=data, headers=h)
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:
+            last = e
+            body = e.read()[:300]
+            if e.code in (429, 500, 502, 503, 504) and i < retries - 1:
+                time.sleep((25 if e.code == 429 else 4) * (i + 1)); continue
+            raise RuntimeError("HTTP %s from %s: %s" % (e.code, url.split("?")[0], body))
+        except Exception as e:
+            last = e
+            time.sleep(3 * (i + 1))
+    raise RuntimeError("failed %s: %s" % (url.split("?")[0], last))
+
+
+# ---------------------------------------------------------------- usage / cost
+USAGE = {"tts_in": 0, "tts_out": 0, "txt_in": 0, "txt_out": 0}
+
+
+def cost():
+    return sum(USAGE[k] * PRICE[k] / 1e6 for k in USAGE)
+
+
+def gemini(model, body):
+    url = "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent" % model
+    raw = http(url, json.dumps(body).encode(), {"Content-Type": "application/json", "X-Goog-Api-Key": gkey()}, timeout=300, retries=8)
+    return json.loads(raw)
+
+
+# ---------------------------------------------------------------- fetch
+def latest_khutbah():
+    html = http(BASE).decode("utf-8", "replace")
+    docs = set(re.findall(r'href="(images/jumaa\d+/(\d\d)-(\d\d)-(\d{4})\.doc)"', html, re.I))
+    if not docs:
+        sys.exit("no khutbah links found on " + BASE)
+    best = max(docs, key=lambda t: (int(t[3]), int(t[2]), int(t[1])))
+    # any other language offered by the site? (links not of the plain DD-MM-YYYY form)
+    others = [h for h in re.findall(r'href="([^"]+\.(?:pdf|docx?|mp3|mp4))"', html, re.I)
+              if not re.search(r"/\d\d-\d\d-\d{4}\.(pdf|doc)$", h, re.I)]
+    kw = re.findall(r"(?i)urdu|bengali|malayalam|english|hindi|اردو|بنغال|مليبار|إنجليز|انجليز|ترجمة", html)
+    return best[0], "%s-%s-%s" % best[1:], others, kw
+
+
+def fetch_doc(rel, tag):
+    wd = os.path.join(CACHE, "khutbah-" + tag)
+    os.makedirs(wd, exist_ok=True)
+    doc = os.path.join(wd, tag + ".doc")
+    pdf = os.path.join(wd, tag + ".pdf")
+    for ext, p in (("doc", doc), ("pdf", pdf)):
+        if not os.path.exists(p):
+            open(p, "wb").write(http(BASE + rel[:-3] + ext))
+    txt = os.path.join(wd, tag + ".txt")
+    if not os.path.exists(txt):
+        prof = os.path.join(wd, "lo-profile")
+        subprocess.run(["soffice", "--headless", "-env:UserInstallation=file://" + prof, "--convert-to", "txt:Text",
+                        "--outdir", wd, doc], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=240,
+                       env=dict(os.environ, HOME=wd))
+    pdft = subprocess.run(["pdftotext", "-layout", pdf, "-"], check=True, capture_output=True, timeout=60).stdout.decode("utf-8", "replace")
+    return open(txt, encoding="utf-8-sig").read(), pdft
+
+
+# ---------------------------------------------------------------- parse
+DIAC = re.compile(r"[ؐ-ًؚ-ٰٟۖ-ۭـ]")
+GLYPH = r"[-ﭐ-﷯]"
+RUN = re.compile(r"(?:%s[  ]*){3,}(?:\(\d+\))?" % GLYPH)
+
+
+def strip_diac(s):
+    return DIAC.sub("", s)
+
+
+def norm_name(s):
+    s = strip_diac(s)
+    s = re.sub("[أإآءٱ‎‏‪-‮]", "", s)
+    s = s.replace("ى", "ي").replace("ة", "ه").replace(" ", "")
+    return s
+
+
+SURAH_BY_NORM = {norm_name(n): i + 1 for i, n in enumerate(SURAHS)}
+
+
+def citations(pdf_text):
+    """Footnote lines like '(1)البقرة.48 :' -> [(sura, a1, a2)] in document order."""
+    out = []
+    t = re.sub("[\u200e\u200f\u202a-\u202e]", "", pdf_text)
+    for ln in t.split("\n"):
+        m = re.match(r"^\s*(?:\(\s*\)\s*\d+|\(\s*\d+\s*\))\s*([^\d:.()]+?)\s*[.:]?\s*(\d+)(?:\s*[-\u2013]\s*(\d+))?\s*:?\s*$", ln)
+        if not m:
+            continue
+        sura = SURAH_BY_NORM.get(norm_name(m.group(1)))
+        if not sura:
+            log("  ? unknown surah name in footnote:", ln.strip())
+            continue
+        a1 = int(m.group(2)); a2 = int(m.group(3)) if m.group(3) else a1
+        out.append((sura, a1, a2))
+    return out
+
+
+def clean_text(s):
+    s = s.replace("ﷺ", " صَلَّى اللهُ عَلَيْهِ وَسَلَّمَ ")
+    s = s.replace("((", "«").replace("))", "»")
+    s = re.sub(r"\s*-\s*([^-\n]{1,80}?)\s*-\s*", r"، \1، ", s)
+    s = re.sub(r"[ \t ]+", " ", s)
+    s = re.sub(r"\s+([،.؛:])", r"\1", s)
+    s = re.sub(r"،\s*،", "،", s)
+    return s.strip()
+
+
+def parse(txt, cites, stop_after=None, with_title=False):
+    """-> blocks: ('text', str) | ('verse', sura, a1, a2, tokens) | ('break',)"""
+    lines = [l.strip() for l in txt.split("\n") if l.strip()]
+    lines = [l for l in lines if not re.fullmatch(r"[A-Za-z]", l)]
+    title = lines[0] if lines else ""
+    if not with_title:
+        lines = lines[1:]
+    blocks, ci = [], 0
+    for ln in lines:
+        if re.fullmatch(r"[*\s]+", ln):
+            blocks.append(("break",)); continue
+        pos, parts = 0, []
+        for m in RUN.finditer(ln):
+            parts.append(("t", ln[pos:m.start()]))
+            ntok = len(re.findall(GLYPH, m.group()))
+            parts.append(("v", ntok)); pos = m.end()
+        parts.append(("t", ln[pos:]))
+        buf = []
+        for kind, val in parts:
+            if kind == "t":
+                val = clean_text(val)
+                if val and not re.fullmatch(r"[\s.،:؛()0-9]*", val):
+                    buf.append(val)
+                elif val and buf:
+                    buf[-1] += val
+            else:
+                if buf:
+                    blocks.append(("text", "\n".join(buf))); buf = []
+                c = cites[ci] if ci < len(cites) else None
+                ci += 1
+                blocks.append(("verse",) + (c if c else (None, None, None)) + (val,))
+        if buf:
+            blocks.append(("text", " ".join(buf)))
+    # merge adjacent text blocks into paragraphs list (keep newline)
+    merged = []
+    for b in blocks:
+        if b[0] == "text" and merged and merged[-1][0] == "text":
+            merged[-1] = ("text", merged[-1][1] + "\n" + b[1])
+        else:
+            merged.append(b)
+    if stop_after:
+        target = norm_name(stop_after)
+        res = []
+        for b in merged:
+            if b[0] == "text":
+                paras = b[1].split("\n"); keep = []
+                for p in paras:
+                    n = norm_name(p)
+                    k = n.find(target)
+                    if k >= 0:
+                        # cut original paragraph after the phrase
+                        words = p.split(" ")
+                        acc = ""
+                        for i, w in enumerate(words):
+                            acc += norm_name(w)
+                            if len(acc) >= k + len(target):
+                                keep.append(" ".join(words[: i + 1])); break
+                        res.append(("text", "\n".join(keep))); return title, res
+                    keep.append(p)
+            res.append(b)
+        log("  ! --stop-after phrase not found; using the whole khutbah")
+        return title, merged
+    return title, merged
+
+
+# ---------------------------------------------------------------- translation / verses
+def translate(text, lang):
+    name = LANGS[lang][0]
+    ck = os.path.join(CACHE, "tr-%s-%s.txt" % (lang, hashlib.sha1(text.encode()).hexdigest()[:16]))
+    if os.path.exists(ck):
+        return open(ck, encoding="utf-8").read()
+    prompt = (
+        "You are a careful translator of Friday sermons (khutbah) from Oman's Ministry of Awqaf and Religious Affairs.\n"
+        "Translate the Arabic text below into %s, faithfully and completely: no additions, no omissions, no commentary, no summarising. "
+        "Keep the dignified, simple register of a sermon that ordinary listeners understand. Keep the same paragraph breaks (one output paragraph per input line). "
+        "Keep Islamic terms as the community normally says them in %s (Allah, Rasul/Prophet Muhammad with the usual blessing phrase, taqwa as 'God-fearing'/'piety' if clearer, etc.). "
+        "Translate Arabic supplications (Allahumma ...) as supplications. If the text ends right before a Quran verse that will be recited separately, end naturally with the colon. "
+        "Write numerals and punctuation in the normal script of %s. Output ONLY the translation.\n\nArabic text:\n%s"
+        % (name, name, name, strip_diac(text) if False else text)
+    )
+    body = {"contents": [{"parts": [{"text": prompt}]}], "generationConfig": {"temperature": 0.2}}
+    r = gemini(TEXT_MODEL, body)
+    um = r.get("usageMetadata", {})
+    USAGE["txt_in"] += um.get("promptTokenCount", 0)
+    USAGE["txt_out"] += um.get("candidatesTokenCount", 0) + um.get("thoughtsTokenCount", 0)
+    out = "".join(p.get("text", "") for p in r["candidates"][0]["content"]["parts"]).strip()
+    if not out:
+        raise RuntimeError("empty translation")
+    open(ck, "w", encoding="utf-8").write(out)
+    return out
+
+
+def quranenc(lang, sura, aya):
+    ck = os.path.join(CACHE, "qe-%s-%d-%d.json" % (LANGS[lang][1], sura, aya))
+    if not os.path.exists(ck):
+        raw = http("https://quranenc.com/api/v1/translation/aya/%s/%d/%d" % (LANGS[lang][1], sura, aya))
+        open(ck, "wb").write(raw)
+    d = json.load(open(ck, encoding="utf-8"))["result"]
+    return d["translation"].strip(), d["arabic_text"]
+
+
+def alafasy(sura, aya):
+    p = os.path.join(CACHE, "alafasy-%03d%03d.mp3" % (sura, aya))
+    if not os.path.exists(p):
+        open(p, "wb").write(http("https://everyayah.com/data/Alafasy_128kbps/%03d%03d.mp3" % (sura, aya)))
+    return p
+
+
+# ---------------------------------------------------------------- audio
+def ff(*args):
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error"] + list(args), check=True)
+
+
+def add_echo(mp3, level=1.0, fresh=False):
+    """Light mosque-like echo on a finished mp3, in place. The dry original is kept as *-noecho.mp3
+    (never overwritten if it already exists, so running twice does not stack the echo on the backup).
+    level 1.0 = light (default); 0.5 = fainter, 2.0 = stronger (max 3)."""
+    level = max(0.1, min(level, 3.0))
+    dry = mp3[:-4] + "-noecho.mp3"
+    if fresh or not os.path.exists(dry):   # fresh = mp3 was just built (dry), so replace an older backup
+        shutil.copy2(mp3, dry)
+    d = [round(min(x * level, 0.6), 3) for x in (0.16, 0.10, 0.06, 0.035)]
+    tmp = mp3[:-4] + ".echo-tmp.mp3"
+    ff("-i", dry, "-af",
+       "aecho=0.9:1.0:45|95|160|240:%s,alimiter=limit=0.95" % "|".join(map(str, d)),
+       "-q:a", "3", "-ar", "24000", "-ac", "1", tmp)
+    os.replace(tmp, mp3)
+    log("  echo added (level %.2f), dry copy kept: %s" % (level, dry))
+    return mp3
+
+
+def split_chunks(text, limit=650):
+    out = []
+    for para in [p.strip() for p in text.split("\n") if p.strip()]:
+        sents = re.split(r"(?<=[.!?؟۔।…])\s+", para)
+        cur = ""
+        for s in sents:
+            if cur and len(cur) + len(s) + 1 > limit:
+                out.append(cur); cur = s
+            else:
+                cur = (cur + " " + s).strip()
+        if cur:
+            out.append(cur)
+    return out
+
+
+# Arabic mode: khutbah delivery style (Ahmed's rules, 2026-12-18)
+AR_STYLE = (
+    "Deliver the following Arabic text as an imam giving a live Friday khutbah, in fluent classical Arabic (fusha) with correct i'rab. "
+    "Delivery rules: "
+    "1) %s "
+    "2) Raise the voice gradually, with seriousness and earnestness, at admonition and warning "
+    "(threat, punishment, the Day of Judgement, commands to beware). "
+    "3) Soften and lower it, gently, at mercy, forgiveness, hope and du'a. "
+    "4) Make short pauses between ideas, and a brief pause after a weighty phrase. "
+    "Never break a phrase in the middle: words that belong together in meaning are said in one breath. "
+    "5) Slow down noticeably for Quran verses, hadith and the Prophet's words. "
+    "6) Never shout, never sound affected or theatrical. "
+    "7) The tone follows the meaning of each sentence, NOT a fixed repeated rhythm or melody, and not one flat tone. "
+    "8) Pronounce every natural madd (long vowel: alif after fatha, waw after damma, ya after kasra, and the small "
+    "superscript alif) with a full length of two counts, never clipped short; e.g. 'la ilaaha illallaah', 'Allaah', "
+    "'haadha', 'dhaalika'. Long and short vowels must stay clearly different. "
+    "Do NOT add, skip, repeat or comment on any words. Speak ONLY this text:\n\n"
+)
+AR_OPENING = "This is the opening of the khutbah: begin calm, clear and composed."
+AR_MIDDLE = "This passage continues a khutbah already under way: do not restart with a calm opening; take the tone straight from the meaning."
+AR_FIRST = [True]  # first Arabic chunk of a run gets the calm opening
+SPEED = 1.0  # set in main(): --speed, default 1.2 for ar
+
+
+# Hidden madd (dagger alif U+0670) that the khutbah file omits, so the TTS reads it with madd (2 counts).
+_H = "[\u064B-\u0652]*"   # optional harakat
+AR_MADD = [
+    (r"(إ\u0650?ل)\u064E?(ه)", "\\1\u064E\u0670\\2"),                     # إِلٰه
+    (r"(\u0627?\u0644\u0644\u0651?)\u064E?(ه)", "\\1\u064E\u0670\\2"),  # اللّٰه, لِلّٰه
+    (r"(?<![\u0621-\u064A])(ه)\u064E?(ذ)", "\\1\u064E\u0670\\2"),         # هٰذا هٰذه
+    (r"(?<![\u0621-\u064A])(ه)\u064E?(ؤ)", "\\1\u064E\u0670\\2"),         # هٰؤلاء
+    (r"(?<![\u0621-\u064A])([وف]?\u064E?ذ)\u064E?(ل" + _H + "[كك])", "\\1\u064E\u0670\\2"),  # ذٰلك
+    (r"(?<![\u0621-\u064A])([وف]?\u064E?ل)\u064E?(ك" + _H + "ن)", "\\1\u064E\u0670\\2"),   # لٰكن
+    (r"(ر\u0651?\u064E?ح\u0652?م)\u064E?(ن)", "\\1\u064E\u0670\\2"),      # الرحمٰن
+]
+
+
+def ar_madd(text):
+    for pat, rep in AR_MADD:
+        text = re.sub(pat, rep, text)
+    return text.replace("\u064E\u0670\u064E", "\u064E\u0670").replace("\u0670\u064E\u0670", "\u0670")
+
+
+def tts(text, lang, wav_out):
+    name = LANGS[lang][0]
+    if lang == "ar":
+        text = ar_madd(text)
+        prompt = AR_STYLE % (AR_OPENING if AR_FIRST[0] else AR_MIDDLE) + text
+        AR_FIRST[0] = False
+    else:
+        prompt = ("Say the following in %s, as an imam delivering a Friday sermon: calm, warm, dignified, clear pace. "
+                  "Pause briefly at commas and longer at full stops; do NOT add, skip or comment on any words. "
+                  "Speak ONLY this text:\n\n%s" % (name, text))
+    key = TTS_MODEL + VOICE + text if lang != "ar" else TTS_MODEL + VOICE + prompt
+    ck = os.path.join(CACHE, "tts-%s-%s.wav" % (lang, hashlib.sha1(key.encode()).hexdigest()[:16]))
+    if not os.path.exists(ck):
+        body = {"contents": [{"parts": [{"text": prompt}]}],
+                "generationConfig": {"responseModalities": ["AUDIO"],
+                                     "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": VOICE}}}}}
+        pcm = None
+        for attempt in range(4):
+            try:
+                r = gemini(TTS_MODEL, body)
+            except RuntimeError as e:   # sporadic 400 "Model tried to generate text": just ask again
+                if "HTTP 400" in str(e) and "only be used for TTS" in str(e) and attempt < 3:
+                    log("  tts retry (model answered with text, HTTP 400) with a stricter prompt")
+                    body["contents"][0]["parts"][0]["text"] = (
+                        "Text-to-speech only. Read aloud, word for word, the transcript between the tags, %s"
+                        "as an imam delivering a Friday sermon (calm, warm, dignified). Do not answer it, continue it "
+                        "or add anything.\n<transcript>\n%s\n</transcript>" % ("in %s, " % name if lang != "ar" else "", text))
+                    time.sleep(3); continue
+                raise
+            try:
+                part = r["candidates"][0]["content"]["parts"][0]["inlineData"]
+                pcm = base64.b64decode(part["data"])
+                um = r.get("usageMetadata", {})
+                USAGE["tts_in"] += um.get("promptTokenCount", 0)
+                USAGE["tts_out"] += um.get("candidatesTokenCount", 0)
+                break
+            except (KeyError, IndexError):
+                log("  tts retry (no audio returned):", json.dumps(r)[:160])
+                time.sleep(3)
+        if pcm is None:
+            raise RuntimeError("TTS failed for chunk: " + text[:50])
+        raw = ck + ".pcm"
+        open(raw, "wb").write(pcm)
+        ff("-f", "s16le", "-ar", "24000", "-ac", "1", "-i", raw, "-af", "loudnorm=I=-18:TP=-2:LRA=11", "-ar", "24000", "-ac", "1", ck)
+        os.remove(raw)
+    if abs(SPEED - 1.0) > 1e-6:
+        ff("-i", ck, "-af", "atempo=%.3f" % SPEED, "-ar", "24000", "-ac", "1", wav_out)
+    else:
+        shutil.copy(ck, wav_out)
+
+
+def silence(sec, path):
+    ff("-f", "lavfi", "-i", "anullsrc=r=24000:cl=mono", "-t", str(sec), path)
+
+
+def ayah_wav(sura, aya, path):
+    ff("-i", alafasy(sura, aya), "-af", "loudnorm=I=-18:TP=-2:LRA=11", "-ar", "24000", "-ac", "1", path)
+
+
+def concat(wavs, mp3):
+    lst = mp3 + ".list"
+    with open(lst, "w") as f:
+        for w in wavs:
+            f.write("file '%s'\n" % w.replace("'", "'\\''"))
+    ff("-f", "concat", "-safe", "0", "-i", lst, "-q:a", "3", "-ar", "24000", mp3)
+    os.remove(lst)
+
+
+def build(lang, blocks, tag, title):
+    work = os.path.join(CACHE, "work-%s-%s" % (tag, lang))
+    shutil.rmtree(work, ignore_errors=True)
+    os.makedirs(work)
+    seq, n = [], 0
+    sil = {}
+
+    def S(sec):
+        if sec not in sil:
+            p = os.path.join(work, "sil%s.wav" % str(sec).replace(".", "_")); silence(sec, p); sil[sec] = p
+        return sil[sec]
+
+    notes = []
+    for b in blocks:
+        if b[0] == "break":
+            seq.append(S(2.5)); continue
+        if b[0] == "text":
+            tr = b[1] if lang == "ar" else translate(b[1], lang)
+            for ch in split_chunks(tr):
+                n += 1; w = os.path.join(work, "t%03d.wav" % n)
+                log("  [%s] tts %d chars" % (lang, len(ch)))
+                tts(ch, lang, w); seq += [w, S(0.5)]
+            seq.append(S(0.5)); continue
+        _, sura, a1, a2, ntok = b
+        if not sura:
+            notes.append("verse with no citation skipped (glyph run of %d letters)" % ntok)
+            log("  ! verse without a resolvable citation: skipped (recitation + meaning not added)")
+            continue
+        seq.append(S(0.6))
+        for a in range(a1, a2 + 1):
+            n += 1; w = os.path.join(work, "a%03d.wav" % n)
+            ayah_wav(sura, a, w); seq += [w, S(0.8)]
+            if lang == "ar":
+                continue
+            meaning, arabic = quranenc(lang, sura, a)
+            nw = len(arabic.split())
+            if a1 == a2 and abs(nw - ntok) > 4:
+                notes.append("%d:%d quoted text (%d signs) differs from full ayah (%d words): whole ayah recited" % (sura, a, ntok, nw))
+            for ch in split_chunks(LANGS[lang][3] + " " + meaning):
+                n += 1; w = os.path.join(work, "m%03d.wav" % n)
+                tts(ch, lang, w); seq += [w, S(0.5)]
+        notes.append("verse %d:%d%s" % (sura, a1, "-%d" % a2 if a2 != a1 else ""))
+        seq.append(S(0.6))
+    os.makedirs(OUT, exist_ok=True)
+    mp3 = os.path.join(OUT, "khutbah-%s-%s.mp3" % (tag, lang))
+    concat(seq, mp3)
+    dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", mp3],
+                               capture_output=True, text=True).stdout.strip() or 0)
+    shutil.rmtree(work, ignore_errors=True)
+    return mp3, dur, notes
+
+
+def send_voice(mp3):
+    """WhatsApp voice note (PTT): mp3 -> ogg/opus, via WAHA /api/sendVoice."""
+    ogg = mp3[:-4] + ".ogg"
+    ff("-i", mp3, "-c:a", "libopus", "-b:a", "32k", "-ar", "24000", "-ac", "1", "-application", "voip", ogg)
+    k = (os.environ.get("WAHA_API_KEY") or load_env(os.path.join(HERE, "keys.env")).get("WAHA_API_KEY", ""))
+    body = {"session": "default", "chatId": WA_CHAT, "convert": False,
+            "file": {"mimetype": "audio/ogg; codecs=opus", "filename": os.path.basename(ogg),
+                     "data": base64.b64encode(open(ogg, "rb").read()).decode()}}
+    http("http://127.0.0.1:3000/api/sendVoice", json.dumps(body).encode(),
+         {"Content-Type": "application/json", "X-Api-Key": k}, timeout=600, retries=1)
+
+
+def send(mp3, caption):
+    k = (os.environ.get("WAHA_API_KEY") or load_env(os.path.join(HERE, "keys.env")).get("WAHA_API_KEY", ""))
+    body = {"session": "default", "chatId": WA_CHAT, "caption": caption,
+            "file": {"mimetype": "audio/mpeg", "filename": os.path.basename(mp3),
+                     "data": base64.b64encode(open(mp3, "rb").read()).decode()}}
+    http("http://127.0.0.1:3000/api/sendFile", json.dumps(body).encode(),
+         {"Content-Type": "application/json", "X-Api-Key": k}, timeout=180, retries=2)
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Latest Awqaf khutbah -> audio in other languages")
+    ap.add_argument("-l", "--langs", default="ur,bn,ml", help="comma list: " + ",".join(LANGS))
+    ap.add_argument("--stop-after", help="stop after this Arabic phrase (trial on part of the khutbah)")
+    ap.add_argument("--send", action="store_true", help="send each finished mp3 to WhatsApp (needs WAHA_API_KEY and WA_CHAT_ID)")
+    ap.add_argument("--date", help="khutbah file name like 08-07-1448 (default: latest)")
+    ap.add_argument("--with-title", action="store_true", help="also translate and speak the title")
+    ap.add_argument("--uncited-verse", metavar="S:A", help="use this verse (e.g. 16:90) for a quoted verse that has no footnote")
+    ap.add_argument("--dry-run", action="store_true", help="only fetch/parse and print the plan")
+    ap.add_argument("--model", choices=["flash", "pro"], default="flash", help="TTS model (default flash; pro = higher quality, ~2x cost)")
+    ap.add_argument("--voice", action="store_true", help="with --send: send as a WhatsApp voice note instead of an mp3 file")
+    ap.add_argument("--speed", type=float, help="speech speed factor for the TTS voice (default 1.2 for ar, 1.0 otherwise); Alafasy recitation is never changed")
+    ap.add_argument("--send-existing", metavar="MP3", help="only send this existing mp3 (use with --voice)")
+    ap.add_argument("--tts-voice", default="Algieba", help="Gemini TTS voice name (default Algieba; Ahmed's 2nd choice Charon); samples: ./voice-samples.py")
+    ap.add_argument("--echo", nargs="?", const=1.0, type=float, metavar="LEVEL",
+                    help="add a light mosque-like echo to each finished mp3 (LEVEL 1.0 = light, default; 0.5 fainter, 2 stronger); dry copy kept as *-noecho.mp3")
+    ap.add_argument("--echo-file", metavar="MP3", help="only add the echo to this existing mp3 (no new audio); add --send --voice to send it")
+    a = ap.parse_args()
+    if a.echo_file:
+        add_echo(a.echo_file, a.echo or 1.0)
+        if a.send:
+            (send_voice if a.voice else (lambda m: send(m, os.path.basename(m))))(a.echo_file); print("sent")
+        return
+    if a.send_existing:
+        (send_voice if a.voice else (lambda m: send(m, os.path.basename(m))))(a.send_existing); print("sent"); return
+    global TTS_MODEL, VOICE
+    TTS_MODEL = TTS_MODELS[a.model]
+    VOICE = a.tts_voice
+    if a.model == "pro":
+        PRICE["tts_in"], PRICE["tts_out"] = 1.0, 20.0
+    os.makedirs(CACHE, exist_ok=True)
+    langs = [x.strip() for x in a.langs.split(",") if x.strip()]
+    for x in langs:
+        if x not in LANGS:
+            sys.exit("unknown language %s; choose from %s" % (x, ",".join(LANGS)))
+    rel, tag, others, kw = latest_khutbah()
+    if a.date:
+        rel = rel.rsplit("/", 1)[0] + "/%s.doc" % a.date; tag = a.date
+    log("Khutbah file:", tag, "(", BASE + rel, ")")
+    if others or kw:
+        log("  Possible extra/official-translation links on the site:", others[:5], kw[:5], "- check manually")
+    else:
+        log("  Site check: Awqaf publishes this khutbah in Arabic only (PDF/Word); no official translation found -> machine translation.")
+    txt, pdft = fetch_doc(rel, tag)
+    cites = citations(pdft)
+    title, blocks = parse(txt, cites, a.stop_after, a.with_title)
+    if a.uncited_verse:
+        us, ua = map(int, a.uncited_verse.split(":"))
+        blocks = [(("verse", us, ua, ua, b[4]) if b[0] == "verse" and not b[1] else b) for b in blocks]
+        log("  uncited verse(s) set by hand to %d:%d" % (us, ua))
+    log("Title:", strip_diac(title))
+    log("Citations found in footnotes:", cites)
+    for b in blocks:
+        if b[0] == "text":
+            log("  TEXT %4d chars: %s..." % (len(b[1]), strip_diac(b[1])[:50].replace("\n", " ")))
+        elif b[0] == "verse":
+            log("  VERSE", b[1:])
+        else:
+            log("  ---- break")
+    if a.dry_run:
+        return
+    results = []
+    for lg in langs:
+        log("== %s ==" % LANGS[lg][0])
+        global SPEED
+        SPEED = a.speed if a.speed else (1.2 if lg == "ar" else 1.0)
+        AR_FIRST[0] = True
+        log("  speech speed x%.2f%s" % (SPEED, " + khutbah delivery style" if lg == "ar" else ""))
+        c0 = cost()
+        mp3, dur, notes = build(lg, blocks, tag, title)
+        if a.echo:
+            add_echo(mp3, a.echo, fresh=True); notes.append("echo %.2f (dry copy: %s)" % (a.echo, os.path.basename(mp3[:-4] + "-noecho.mp3")))
+        results.append((lg, mp3, dur, cost() - c0, notes))
+        log("  done %s  %.0f s  est. $%.3f" % (mp3, dur, cost() - c0))
+        if a.send:
+            cap = "Khutbah %s (%s) - %s. Machine translation (Gemini); Quran meaning: %s. Recitation: Alafasy." % (
+                tag, "excerpt" if a.stop_after else "full", LANGS[lg][0], LANGS[lg][2])
+            send_voice(mp3) if a.voice else send(mp3, cap)
+            log("  sent to WhatsApp")
+    log("\nTOTAL estimated cost: $%.3f (= %.3f OMR)  tokens: %s" % (cost(), cost() * 0.385, USAGE))
+    for lg, mp3, dur, c, notes in results:
+        log(" %s: %s  %.0fs  $%.3f  %s" % (lg, mp3, dur, c, "; ".join(notes)))
+
+
+if __name__ == "__main__":
+    main()
