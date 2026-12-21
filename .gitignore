@@ -10,3 +10,4 @@ auto/state.json.tmp
 auto/weekly.log
 auto/logs/
 auto/.lock
+node_modules/

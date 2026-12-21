@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" class="i18n-wait">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -16,23 +16,29 @@
   --ui:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Noto Sans Bengali",sans-serif;
 }
 *{box-sizing:border-box}
+html.i18n-wait body{opacity:0}
 html,body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--ui);-webkit-tap-highlight-color:transparent}
+body{transition:opacity .15s}
 button{font:inherit;color:inherit;cursor:pointer}
 .wrap{max-width:880px;margin:0 auto;padding:0 18px}
+[hidden]{display:none!important}
 
 /* ---------- home ---------- */
-header.top{background:var(--green);color:#f4efe3;padding:28px 0 26px}
+header.top{background:var(--green);color:#f4efe3;padding:18px 0 26px}
 header.top .wrap{display:flex;gap:24px;align-items:center;justify-content:space-between}
-.brand h1{font-family:Amiri,serif;font-weight:700;font-size:clamp(30px,5vw,44px);margin:0;line-height:1.2}
+.langbtn{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.1);border:1px solid #4d7d73;color:#f4efe3;
+  border-radius:999px;padding:5px 13px;font-size:14px;margin-bottom:12px}
+.langbtn svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8}
+.brand h1{font-family:Amiri,var(--ui),serif;font-weight:700;font-size:clamp(30px,5vw,44px);margin:0;line-height:1.3}
 .brand p{margin:6px 0 0;color:#cfe0da;font-size:15px}
-.brand .en{direction:ltr;unicode-bidi:isolate;opacity:.8;text-align:right}
 .qr{background:#fff;border-radius:14px;padding:10px;text-align:center;flex:none;color:var(--green)}
 .qr img{display:block;width:132px;height:132px}
 .qr span{display:block;font-size:12px;margin-top:4px}
 .list{padding:22px 0 40px;display:grid;gap:14px}
 .k{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px}
 .k .date{color:var(--gold);font-size:14px;font-weight:600}
-.k h2{font-family:Amiri,serif;font-size:26px;margin:10px 0 14px;line-height:1.6;font-weight:700}
+.k h2{font-family:Amiri,var(--ui),serif;font-size:26px;margin:10px 0 14px;line-height:1.6;font-weight:700}
+.listen{color:var(--muted);font-size:13px;margin:0 0 8px}
 .langs{display:flex;flex-wrap:wrap;gap:10px}
 .lang{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:9px 16px 9px 18px;border:1.5px solid var(--green2);
   background:var(--green2);color:#fff;font-size:17px;min-height:44px;transition:transform .1s}
@@ -43,6 +49,19 @@ header.top .wrap{display:flex;gap:24px;align-items:center;justify-content:space-
 .lang[disabled] .tri{display:none}
 .foot{color:var(--muted);font-size:13px;line-height:1.7;padding:0 0 36px}
 
+/* ---------- language picker ---------- */
+.picker{position:fixed;inset:0;z-index:20;background:rgba(10,30,27,.72);display:flex;align-items:center;justify-content:center;padding:18px}
+.pbox{position:relative;background:var(--card);border-radius:20px;padding:26px 22px 20px;width:100%;max-width:420px;text-align:center;
+  box-shadow:0 12px 40px rgba(0,0,0,.35)}
+.pbox h2{margin:0 0 16px;font-size:17px;line-height:1.7;color:var(--green);font-weight:700}
+.pbox h2 span{display:block}
+.plangs{display:grid;gap:10px}
+.pl{border:1.5px solid var(--green2);background:#fff;color:var(--green);border-radius:14px;padding:13px 16px;font-size:20px;font-weight:700;min-height:52px}
+.pl.on{background:var(--green2);color:#fff}
+.pl:active{transform:scale(.98)}
+.phint{color:var(--muted);font-size:13px;margin:14px 0 0}
+.pclose{position:absolute;top:8px;inset-inline-end:10px;border:0;background:none;font-size:22px;color:var(--muted);padding:4px 8px;line-height:1}
+
 /* ---------- player ---------- */
 #player{display:none}
 body.playing #home{display:none}
@@ -50,8 +69,8 @@ body.playing #player{display:block}
 .bar{position:sticky;top:0;z-index:5;background:var(--green);color:#f4efe3;box-shadow:0 2px 10px rgba(0,0,0,.15)}
 .bar .wrap{padding-top:10px;padding-bottom:12px}
 .row1{display:flex;align-items:center;gap:10px}
-.back{background:none;border:0;color:#cfe0da;font-size:15px;padding:6px 4px}
-.ptitle{flex:1;min-width:0;font-family:Amiri,serif;font-size:20px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.back{background:none;border:0;color:#cfe0da;font-size:15px;padding:6px 4px;flex:none}
+.ptitle{flex:1;min-width:0;font-family:Amiri,var(--ui),serif;font-size:20px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chips{display:flex;gap:6px;flex:none}
 .chip{border:1px solid #4d7d73;background:transparent;color:#e7efe9;border-radius:999px;padding:4px 11px;font-size:14px}
 .chip.on{background:#f4efe3;color:var(--green);border-color:#f4efe3;font-weight:700}
@@ -64,11 +83,11 @@ body.playing #player{display:block}
 .seek .fill{position:absolute;inset-block:9px;inset-inline-start:0;background:var(--hl);border-radius:3px;width:0}
 .seek .knob{position:absolute;top:4px;width:14px;height:14px;border-radius:50%;background:#fff;margin-left:-7px;left:0}
 .time{font-variant-numeric:tabular-nums;font-size:13px;color:#cfe0da;flex:none;min-width:86px;text-align:right}
-.row3{display:flex;align-items:center;gap:10px;margin-top:6px;direction:ltr;font-size:13px;color:#cfe0da}
-.row3 label{flex:none;direction:rtl}
+.row3{display:flex;align-items:center;gap:10px;margin-top:6px;font-size:13px;color:#cfe0da}
+.row3 label{flex:none}
 .row3 input{flex:1;max-width:260px;accent-color:var(--gold);height:22px;margin:0}
-.rate{flex:none;font-variant-numeric:tabular-nums;font-weight:700;color:#f4efe3;min-width:38px}
-.vnote{flex:none;direction:rtl;color:var(--hl);opacity:0;transition:opacity .2s}
+.rate{flex:none;font-variant-numeric:tabular-nums;font-weight:700;color:#f4efe3;min-width:38px;direction:ltr;unicode-bidi:isolate}
+.vnote{flex:none;color:var(--hl);opacity:0;transition:opacity .2s}
 .vnote.show{opacity:1}
 
 .text{padding:26px 0 45vh}
@@ -81,6 +100,7 @@ body.playing #player{display:block}
 .lang-ar .text,.lang-ur .text{font-family:Amiri,serif;font-size:clamp(22px,3.2vw,27px);line-height:2.05}
 .lang-ur .text{line-height:2.3}
 .lang-en .text,.lang-bn .text{font-size:clamp(19px,2.6vw,22px);line-height:1.85}
+.text .meta{font-family:var(--ui);font-size:13px;line-height:1.6}
 .verse{display:block;text-align:center;font-family:"Amiri Quran",Amiri,serif;font-size:clamp(24px,3.6vw,30px);line-height:2.2;
   background:#efe8d6;border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin:4px 0 1.1em;direction:rtl;color:var(--green)}
 .verse.now{background:var(--hl);box-shadow:inset 0 0 0 2px var(--hl-edge)}
@@ -97,7 +117,7 @@ body.playing #player{display:block}
   header.top .wrap{flex-direction:column;align-items:flex-start}
   .qr{display:none}
   .row1{flex-wrap:wrap}
-  .ptitle{font-size:18px;flex-basis:calc(100% - 90px)}
+  .ptitle{font-size:18px;flex-basis:calc(100% - 110px)}
   .chips{flex-basis:100%;margin-top:6px}
   .chips .chip{padding:4px 10px}
 }
@@ -108,44 +128,54 @@ body.playing #player{display:block}
 <section id="home">
   <header class="top"><div class="wrap">
     <div class="brand">
-      <h1>خطبة الجمعة بلغتك</h1>
-      <p>اختر الخطبة واللغة، فيبدأ الصوت ويتحرك النص معه</p>
-      <p class="en">Friday khutbah in your language: tap a language to listen and follow along</p>
+      <button class="langbtn" id="langbtn" data-i18n-aria="change_language" aria-label="تغيير اللغة"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.8 2.6 15.2 0 18M12 3c-2.6 2.8-2.6 15.2 0 18"/></svg><span id="langname">العربية</span></button>
+      <h1 data-i18n="site_title">خطبة الجمعة بلغتك</h1>
+      <p data-i18n="tagline">اختر الخطبة واللغة، فيبدأ الصوت ويتحرك النص معه</p>
     </div>
-    <div class="qr"><img src="qr.svg" alt="QR"><span>افتحها على هاتفك</span></div>
+    <div class="qr"><img src="qr.svg" alt="QR"><span data-i18n="qr_caption">افتحها على هاتفك</span></div>
   </div></header>
   <main class="wrap">
     <div class="list" id="list"></div>
-    <p class="foot">النص الأصلي: خطبة الجمعة الموحدة من وزارة الأوقاف والشؤون الدينية. الترجمة آلية، والصوت مولَّد بالذكاء الاصطناعي، وتلاوة الآيات بصوت الشيخ مشاري العفاسي. معاني الآيات من موسوعة القرآن الكريم (QuranEnc).</p>
+    <p class="foot" data-i18n="credits">النص الأصلي: خطبة الجمعة الموحدة من وزارة الأوقاف والشؤون الدينية. الترجمة آلية، والصوت مولَّد بالذكاء الاصطناعي، وتلاوة الآيات بصوت الشيخ مشاري العفاسي. معاني الآيات من موسوعة القرآن الكريم (QuranEnc).</p>
   </main>
 </section>
 
 <section id="player">
   <div class="bar"><div class="wrap">
     <div class="row1">
-      <button class="back" id="back" aria-label="رجوع">→ الخطب</button>
+      <button class="back" id="back" data-i18n="back" data-i18n-aria="back_aria" aria-label="رجوع">→ الخطب</button>
       <div class="ptitle" id="ptitle"></div>
       <div class="chips" id="chips"></div>
     </div>
     <div class="row2">
-      <button class="pp" id="pp" aria-label="تشغيل/إيقاف"></button>
+      <button class="pp" id="pp" data-i18n-aria="play_pause" aria-label="تشغيل/إيقاف"></button>
       <div class="seek" id="seek"><div class="track"></div><div class="fill" id="fill"></div><div class="knob" id="knob"></div></div>
       <div class="time" id="time">0:00 / 0:00</div>
     </div>
     <div class="row3">
-      <label for="speed">السرعة</label>
-      <input type="range" id="speed" min="1" max="2" step="0.1" value="1" aria-label="سرعة التشغيل">
+      <label for="speed" data-i18n="speed">السرعة</label>
+      <input type="range" id="speed" min="1" max="2" step="0.1" value="1" data-i18n-aria="speed_aria" aria-label="سرعة التشغيل">
       <span class="rate" id="rate">1×</span>
-      <span class="vnote" id="vnote">الآية بسرعتها العادية</span>
+      <span class="vnote" id="vnote" data-i18n="verse_normal_speed">الآية بسرعتها العادية</span>
     </div>
   </div></div>
   <main class="wrap"><div class="text" id="text"></div></main>
-  <button class="follow" id="follow">↓ تابِع موضع القراءة</button>
+  <button class="follow" id="follow" data-i18n="follow">↓ تابِع موضع القراءة</button>
 </section>
+
+<div class="picker" id="picker" role="dialog" aria-modal="true" aria-labelledby="pickTitle" hidden>
+  <div class="pbox">
+    <button class="pclose" id="pclose" data-i18n-aria="close" aria-label="إغلاق" hidden>✕</button>
+    <h2 id="pickTitle"></h2>
+    <div class="plangs" id="plangs"></div>
+    <p class="phint" id="phint"></p>
+  </div>
+</div>
 
 <audio id="audio" preload="auto"></audio>
 
 <script>
+// Audio-language buttons always show each language's own name.
 const LANGS = [
   {id:"ar", name:"العربية", dir:"rtl"},
   {id:"en", name:"English", dir:"ltr"},
@@ -156,7 +186,10 @@ const PLAY = '<svg viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg>';
 const PAUSE = '<svg viewBox="0 0 24 24"><path d="M6 4h4.5v16H6zM13.5 4H18v16h-4.5z"/></svg>';
 const $ = id => document.getElementById(id);
 const audio = $("audio");
-let INDEX = null, cur = null, segs = [], els = [], idx = -1, raf = 0, followUntil = 0;
+// Audio files live only on the main site; a copy of this page elsewhere (e.g. the ship pipeline subdomain) plays them from there.
+const AUDIO_BASE = (location.pathname.indexOf("/khutbah/") === 0 || /^(localhost|127\.0\.0\.1)$/.test(location.hostname) || location.protocol === "file:")
+  ? "" : "https://alfarsi4ever.com/khutbah/";
+let INDEX = null, TITLES = {}, cur = null, segs = [], els = [], idx = -1, raf = 0, followUntil = 0;
 // speech speed (1x-2x); Quran recitations (verse segments) always play at 1x
 let SPEED = Math.min(2, Math.max(1, parseFloat(localStorage.getItem("khutbah-speed")) || 1)), verses = [];
 function inVerse(t){ return verses.some(v => t >= v[0] - 0.05 && t < v[1] + 0.05); }
@@ -168,52 +201,127 @@ function applyRate(){
 }
 
 function fmt(s){ s = Math.max(0, Math.floor(s||0)); return Math.floor(s/60) + ":" + String(s%60).padStart(2,"0"); }
-function esc(t){ return t.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function esc(t){ return String(t).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+
+// ---------- interface language (i18n/<code>.json, listed in i18n/languages.json) ----------
+const UI_KEY = "khutbah-ui-lang";
+let UI = {codes: ["ar"], def: "ar"}, STR = {}, ui = "ar", chosen = null;
+async function getJSON(u){ const r = await fetch(u, {cache:"no-cache"}); if (!r.ok) throw new Error(u + " " + r.status); return r.json(); }
+async function strings(code){ if (!STR[code]) STR[code] = await getJSON("i18n/" + code + ".json"); return STR[code]; }
+function t(key, vars){
+  let s = (STR[ui] && STR[ui][key] != null) ? STR[ui][key] : (STR[UI.def] && STR[UI.def][key] != null ? STR[UI.def][key] : key);
+  if (vars && typeof s === "string") s = s.replace(/\{(\w+)\}/g, (m, k) => vars[k] != null ? vars[k] : m);
+  return s;
+}
+function saved(){ try{ return localStorage.getItem(UI_KEY); }catch(e){ return null; } }
+function hijri(date){
+  const p = date.split("-").map(Number), months = t("months");
+  return t("date", {d: p[0], m: Array.isArray(months) ? months[p[1]-1] : p[1], y: p[2]});
+}
+function titleOf(k){ return (TITLES[k.date] && TITLES[k.date][ui]) || k.title; }
+
+async function setUI(code, remember){
+  if (UI.codes.indexOf(code) < 0) code = UI.def;
+  try{ await strings(code); }catch(e){ code = UI.def; }
+  ui = code;
+  if (remember){ chosen = code; try{ localStorage.setItem(UI_KEY, code); }catch(e){} }
+  const S = STR[code] || {}, h = document.documentElement;
+  h.lang = S._lang || code; h.dir = S._dir || "rtl";
+  document.title = t("page_title");
+  document.querySelectorAll("[data-i18n]").forEach(e => { e.textContent = t(e.dataset.i18n); });
+  document.querySelectorAll("[data-i18n-aria]").forEach(e => { e.setAttribute("aria-label", t(e.dataset.i18nAria)); });
+  $("langname").textContent = S._name || code;
+  renderList();
+  if (cur){ $("ptitle").textContent = titleOf(cur.k); const m = document.querySelector("#text .meta"); if (m) m.innerHTML = metaHTML(cur.k, cur.lang); }
+  h.classList.remove("i18n-wait");
+}
+
+async function openPicker(first){
+  await Promise.all(UI.codes.map(c => strings(c).catch(() => null)));
+  const ok = UI.codes.filter(c => STR[c]);
+  $("pickTitle").innerHTML = ok.map(c => `<span lang="${esc(STR[c]._lang || c)}" dir="${esc(STR[c]._dir || "ltr")}">${esc(STR[c].choose_language)}</span>`).join("");
+  $("plangs").innerHTML = ok.map(c => `<button class="pl${c === ui && !first ? " on" : ""}" data-c="${c}" lang="${esc(STR[c]._lang || c)}" dir="${esc(STR[c]._dir || "ltr")}">${esc(STR[c]._name)}</button>`).join("");
+  $("plangs").querySelectorAll(".pl").forEach(b => b.onclick = async () => { await setUI(b.dataset.c, true); closePicker(); });
+  $("phint").textContent = t("picker_hint");
+  $("pclose").hidden = !!first;
+  $("picker").hidden = false;
+  document.documentElement.classList.remove("i18n-wait");
+  const f = $("plangs").querySelector(".pl"); if (f) f.focus();
+}
+function closePicker(){ if (!saved() && !chosen) return; $("picker").hidden = true; }
+$("langbtn").onclick = () => openPicker(false);
+$("pclose").onclick = closePicker;
+$("picker").addEventListener("click", e => { if (e.target === $("picker")) closePicker(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("picker").hidden) closePicker(); });
+
+function renderList(){
+  if (!INDEX) return;
+  $("list").innerHTML = INDEX.khutbahs.map(k => `
+    <article class="k">
+      <div class="date">${esc(hijri(k.date))}</div>
+      <h2>${esc(titleOf(k))}</h2>
+      <p class="listen">${esc(t("listen"))}</p>
+      <div class="langs">${LANGS.map(L => k.langs[L.id]
+        ? `<button class="lang" data-k="${k.date}" data-l="${L.id}" lang="${L.id}"><svg class="tri" viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg>${L.name}${k.langs[L.id].excerpt?` <small>(${esc(t("excerpt"))})</small>`:''}</button>`
+        : `<button class="lang" disabled lang="${L.id}">${L.name} <small>${esc(t("soon"))}</small></button>`).join("")}</div>
+    </article>`).join("") || `<div class="err">${esc(t("empty"))}</div>`;
+  document.querySelectorAll(".lang[data-k]").forEach(b => b.onclick = () => open(b.dataset.k, b.dataset.l, true));
+}
 
 async function load(){
   try{
-    INDEX = await (await fetch("data/index.json", {cache:"no-cache"})).json();
-  }catch(e){ $("list").innerHTML = '<div class="err">تعذّر تحميل قائمة الخطب.</div>'; return; }
-  $("list").innerHTML = INDEX.khutbahs.map(k => `
-    <article class="k">
-      <div class="date">${esc(k.hijri)}</div>
-      <h2>${esc(k.title)}</h2>
-      <div class="langs">${LANGS.map(L => k.langs[L.id]
-        ? `<button class="lang" data-k="${k.date}" data-l="${L.id}"><svg class="tri" viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg>${L.name}${k.langs[L.id].excerpt?' <small>(مقتطف)</small>':''}</button>`
-        : `<button class="lang" disabled>${L.name} <small>قريبًا</small></button>`).join("")}</div>
-    </article>`).join("") || '<div class="err">لا توجد خطب بعد.</div>';
-  document.querySelectorAll(".lang[data-k]").forEach(b => b.onclick = () => open(b.dataset.k, b.dataset.l, true));
+    const L = await getJSON("i18n/languages.json");
+    UI = {codes: L.languages, def: L["default"] || L.languages[0]};
+    await strings(UI.def);
+  }catch(e){ /* no language files: the page stays in the Arabic written in the HTML */ }
+  const q = new URLSearchParams(location.search).get("lang"), s = saved();
+  const pick = (q && UI.codes.indexOf(q) >= 0) ? q : (s && UI.codes.indexOf(s) >= 0 ? s : null);
+  try{ TITLES = await getJSON("data/titles.json"); }catch(e){ TITLES = {}; }
+  try{ INDEX = await getJSON("data/index.json"); }
+  catch(e){ INDEX = null; $("list").innerHTML = `<div class="err">${esc(t("list_error"))}</div>`; }
+  if (pick) await setUI(pick, !!q);
+  else {
+    const nav = (navigator.language || "").slice(0, 2).toLowerCase();
+    await setUI(UI.codes.indexOf(nav) >= 0 ? nav : UI.def, false);
+    if (UI.codes.length > 1 && STR[UI.def]) await openPicker(true);
+  }
+  if (!INDEX) $("list").innerHTML = `<div class="err">${esc(t("list_error"))}</div>`;
   const m = location.hash.match(/^#(\d\d-\d\d-\d{4})\/(\w+)$/);
-  if (m) open(m[1], m[2], false);
+  if (m && INDEX) open(m[1], m[2], false);
+  setTimeout(() => UI.codes.forEach(c => strings(c).catch(() => null)), 1500);  // so the 🌐 picker opens at once
+}
+
+function metaHTML(k, lang){
+  const info = k.langs[lang];
+  return `${esc(hijri(k.date))} · ${esc(t(lang === "ar" ? "note_original" : "note_translation"))}${info && info.excerpt ? " · " + esc(t("excerpt")) : ""}`;
 }
 
 async function open(date, lang, autoplay){
   const k = INDEX.khutbahs.find(x => x.date === date), info = k && k.langs[lang];
   if (!info) return;
   // start audio inside the tap itself, so phones allow it
-  audio.src = info.audio; audio.currentTime = 0;
+  audio.src = AUDIO_BASE + info.audio; audio.currentTime = 0;
   if (autoplay) audio.play().catch(()=>{});
   cur = {k, lang}; idx = -1; segs = []; els = []; verses = [];
   const L = LANGS.find(x => x.id === lang);
   document.body.className = "playing lang-" + lang;
   if (location.hash !== `#${date}/${lang}`) history.replaceState(null, "", `#${date}/${lang}`);
-  $("ptitle").textContent = k.title;
-  $("chips").innerHTML = LANGS.map(x => `<button class="chip${x.id===lang?' on':''}" ${k.langs[x.id]?'':'disabled'} data-l="${x.id}">${x.name}</button>`).join("");
+  $("ptitle").textContent = titleOf(k);
+  $("chips").innerHTML = LANGS.map(x => `<button class="chip${x.id===lang?' on':''}" ${k.langs[x.id]?'':'disabled'} data-l="${x.id}" lang="${x.id}">${x.name}</button>`).join("");
   $("chips").querySelectorAll(".chip:not([disabled])").forEach(c => c.onclick = () => { if (c.dataset.l !== lang) open(date, c.dataset.l, true); });
-  const box = $("text"); box.dir = L.dir; box.innerHTML = "";
+  const box = $("text"); box.dir = L.dir; box.lang = lang; box.innerHTML = "";
   window.scrollTo(0, 0);
   let d;
-  try{ d = await (await fetch(info.data, {cache:"no-cache"})).json(); }
-  catch(e){ box.innerHTML = '<div class="err">تعذّر تحميل النص.</div>'; return; }
+  try{ d = await getJSON(info.data); }
+  catch(e){ box.innerHTML = `<div class="err">${esc(t("text_error"))}</div>`; return; }
   if (cur.k !== k || cur.lang !== lang) return;
-  const note = lang === "ar" ? "النص الأصلي للخطبة" : "ترجمة آلية للخطبة";
-  let html = `<div class="meta">${esc(k.hijri)} · ${note}${info.excerpt ? " · مقتطف" : ""}</div>`, p = null, open_p = false;
+  let html = `<div class="meta" dir="${document.documentElement.dir}" lang="${esc(document.documentElement.lang)}">${metaHTML(k, lang)}</div>`, p = null, open_p = false;
   d.segments.forEach(s => {
     if (s.kind === "break"){ if (open_p) html += "</p>"; open_p = false; html += '<div class="sep">✦ ✦ ✦</div>'; return; }
     const i = segs.length; segs.push(s);
     if (s.kind === "verse"){
       if (open_p) html += "</p>"; open_p = false;
-      html += `<span class="s verse" data-i="${i}">﴿${esc(s.text)}﴾<span class="ref">${esc(s.ref)}</span></span>`;
+      html += `<span class="s verse" data-i="${i}" lang="ar">﴿${esc(s.text)}﴾<span class="ref">${esc(s.ref)}</span></span>`;
       p = null; return;
     }
     if (s.p !== p || !open_p){ if (open_p) html += "</p>"; html += '<p class="para">'; open_p = true; p = s.p; }
@@ -271,14 +379,15 @@ speed.addEventListener("input", () => { SPEED = parseFloat(speed.value); localSt
 $("follow").onclick = () => { followUntil = 0; scrollToCur(); tick(true); };
 
 $("pp").onclick = () => audio.paused ? audio.play() : audio.pause();
-$("back").onclick = () => { audio.pause(); document.body.className = ""; history.replaceState(null, "", location.pathname); cur = null; };
+$("back").onclick = () => { audio.pause(); document.body.className = ""; history.replaceState(null, "", location.pathname + location.search); cur = null; };
 const seek = $("seek");
 function seekAt(x){ const r = seek.getBoundingClientRect(), D = audio.duration || 0; if (!D) return;
   audio.currentTime = Math.min(D, Math.max(0, (x - r.left) / r.width)) * D; followUntil = 0; }
 seek.addEventListener("pointerdown", e => { seek.setPointerCapture(e.pointerId); seekAt(e.clientX);
   const mv = ev => seekAt(ev.clientX), up = () => { seek.removeEventListener("pointermove", mv); seek.removeEventListener("pointerup", up); };
   seek.addEventListener("pointermove", mv); seek.addEventListener("pointerup", up); });
-document.addEventListener("keydown", e => { if (e.code === "Space" && document.body.classList.contains("playing")){ e.preventDefault(); $("pp").click(); } });
+document.addEventListener("keydown", e => { if (e.code === "Space" && document.body.classList.contains("playing") && $("picker").hidden){ e.preventDefault(); $("pp").click(); } });
+setTimeout(() => document.documentElement.classList.remove("i18n-wait"), 2500);  // never stay invisible
 load();
 </script>
 </body>

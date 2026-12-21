@@ -6,6 +6,8 @@ const OUT = process.env.SHOTS || '/tmp';
 (async () => {
   const b = await chromium.launch({args:['--autoplay-policy=no-user-gesture-required']});
   const ctx = await b.newContext({...devices['iPhone 13'], userAgent: undefined});
+  // returning visitor: skip the first-visit language picker (tested in test_i18n.js), page in Arabic
+  await ctx.addInitScript(() => { if (!localStorage.getItem('khutbah-ui-lang')) localStorage.setItem('khutbah-ui-lang', 'ar'); });
   const p = await ctx.newPage();
   if (process.argv[2] === 'local') await p.route(u => u.pathname === '/khutbah/', r => r.fulfill({contentType:'text/html; charset=utf-8', body: fs.readFileSync(__dirname + '/site/index.html')}));
   const errs = []; p.on('pageerror', e => errs.push(e.message));

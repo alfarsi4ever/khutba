@@ -36,6 +36,15 @@ Languages: ar ur bn ml en hi ta fr id tr tl fa ps. `--verse-map 2:48,17:36,-,16:
 Static page with the khutbah list, language buttons, audio that highlights the text sentence by sentence, and a QR code.
 `make_timings.py` computes the sentence timings from the tool's cache (no API calls), `build_site.py` rebuilds the page, `publish.py` uploads it to a Cloudflare Worker (set `CF_ACCOUNT_ID`, `CF_ZONE_ID`, `CF_API_TOKEN`). Audio files are not in the repo; generate them with the tool.
 
+The whole page is in the visitor's language (Arabic, English, Bengali, Urdu): on the first visit they pick it, and the choice is remembered
+(change it with the 🌐 button, or link with `?lang=en`). Interface text lives in `demo/site/i18n/<code>.json`, one file per language,
+listed in `demo/site/i18n/languages.json`; to add a language, add its file and its code there. Optional translated khutbah titles: `demo/site/data/titles.json`.
+
+## Tests and deploy
+`npm ci && npm test` checks the language files (every language has every key) and runs the page in jsdom: the picker appears on the first
+visit only and every label switches language. `demo/test_i18n.js` repeats it in a real browser with audio (Playwright).
+`ship.toml` connects the repo to a deploy pipeline: each push to `main` runs the tests and, if they pass, publishes `demo/site`.
+
 ## Verse matching
 Verses in the khutbah file are in a Quran glyph font, so only their length (in words) is known; the ayah comes from the footnotes.
 Footnotes are sometimes missing (the closing «إن الله يأمر بالعدل…» never has one) and quotes are often partial, so pairing them in order

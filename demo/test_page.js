@@ -4,6 +4,8 @@ const SP = (process.env.SHOTS || '/tmp') + '/';
 (async () => {
   const b = await chromium.launch({args:['--autoplay-policy=no-user-gesture-required']});
   const ctx = await b.newContext({...devices['iPhone 13'], userAgent: undefined});
+  // returning visitor: skip the first-visit language picker (tested in test_i18n.js), page in Arabic
+  await ctx.addInitScript(() => { if (!localStorage.getItem('khutbah-ui-lang')) localStorage.setItem('khutbah-ui-lang', 'ar'); });
   const p = await ctx.newPage();
   const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type()==='error' && errs.push(m.text()));
   await p.goto(U + '?t=' + Date.now(), {waitUntil:'networkidle'});

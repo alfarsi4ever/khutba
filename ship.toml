@@ -1,0 +1,18 @@
+# ship pipeline (/opt/ship): push to main -> tests -> live at https://khutbah.alfarsi4ever.com
+# The main page https://alfarsi4ever.com/khutbah/ is published separately (demo/publish.py) and is not changed by this file.
+name = "khutbah"
+type = "static"
+
+[test]
+image = "node:22-slim"
+install = "npm ci --no-audit --no-fund"
+cache_files = ["package-lock.json"]
+cache_dirs = ["node_modules"]
+command = "npm test"
+
+[build]
+output = "demo/site"      # the page; audio is not in the repo and is played from alfarsi4ever.com/khutbah/
+
+[check]
+path = "/"
+expect = "QuranEnc"       # in the credits line of every language

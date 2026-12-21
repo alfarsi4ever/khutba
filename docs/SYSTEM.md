@@ -179,6 +179,15 @@ The result is passed to the tool and to `make_timings.py` as `--verse-map S:A[,S
   - Space = play/pause.
   - Speed slider.
   - (live server only) a visit beacon.
+- Interface languages (2026-12-21): the whole page (labels, buttons, dates, credits, khutbah title) is in the visitor's language.
+  - One file per language in `site/i18n/<code>.json` (same keys as `ar.json`; `_name`, `_dir` rtl/ltr, `_lang`, `months`, `date`), listed in `site/i18n/languages.json`.
+    Adding a language = add its file + its code in that list; the tests check that every file has every key.
+  - First visit: a picker («اختر لغتك / Choose your language / …»); the choice is kept in the browser (`localStorage` key `khutbah-ui-lang`); the 🌐 button at the top changes it. `?lang=<code>` in a link chooses directly.
+  - Translated khutbah titles (optional): `site/data/titles.json` `{"<date>": {"en": "...", ...}}`; a missing one shows the Arabic title.
+  - Audio-language buttons always show each language's own name. Verse references (surah names) stay in Arabic, next to the Arabic verse.
+  - Tests: `ship/tests/` (node:test + jsdom: language files, picker on first visit only, page fully in each language), `test_i18n.js` (real browser).
+- ship pipeline (2026-12-21): the GitHub repo has a `ship.toml`, so every push to `main` is tested and deployed by `/opt/ship` to `https://khutbah.alfarsi4ever.com` (page only; audio is played from `alfarsi4ever.com/khutbah/`).
+  `alfarsi4ever.com/khutbah/` itself is still published by `publish.py` (unchanged routes).
 - Cloudflare blocks Python's default User-Agent with 403. Scripts use the tool's `UA` header ("Mozilla/5.0 (khutbah-translate)").
 
 ## 7. Short links: Worker `go`
@@ -226,3 +235,4 @@ Without them, the weekly job only logs the messages.
   - English and Bengali in Algieba (generated right after the 12:01 quota reset), all 4 languages live.
   - Speed slider; cards, short links, visit counter, PIN gate; GitHub copy pushed.
   - Weekly automation with verse alignment (`--verse-map`).
+- 2026-12-21: page fully in the visitor's language (ar/en/bn/ur language files, first-visit picker); repo joined the ship pipeline (khutbah.alfarsi4ever.com).

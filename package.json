@@ -1,0 +1,7 @@
+{
+  "name": "khutbah-page-tests",
+  "private": true,
+  "description": "Tests for the khutbah page (demo/site): language files and the language picker",
+  "scripts": { "test": "node --test tests/*.test.js" },
+  "devDependencies": { "jsdom": "26.1.0" }
+}
